@@ -252,7 +252,11 @@
       <div id="modalBadge" class="px-6 py-2 bg-cream/60 border-b border-[#E6DDD0]/60 flex flex-wrap items-center gap-1.5 shrink-0"></div>
 
       <!-- Modal gallery thumbnails if multiple images -->
-      <div id="modalGallery" class="hidden shrink-0 px-6 py-3.5 min-h-[64px] flex items-center gap-2.5 overflow-x-auto no-scrollbar border-b border-[#E6DDD0]/70 bg-cream"></div>
+      <div id="modalGalleryWrap" class="hidden shrink-0 px-3 sm:px-4 py-2.5 min-h-[64px] flex items-center gap-2 border-b border-[#E6DDD0]/70 bg-cream">
+        <button id="modalGalleryPrevBtn" type="button" aria-label="Попереднє фото" title="Попереднє фото" class="shrink-0 w-8 h-8 rounded-full bg-white border border-[#DED4C4] hover:border-clay text-ink text-lg leading-none flex items-center justify-center shadow-xs cursor-pointer transition-colors">‹</button>
+        <div id="modalGallery" class="flex-1 flex items-center gap-2.5 overflow-x-auto no-scrollbar py-1 scroll-smooth"></div>
+        <button id="modalGalleryNextBtn" type="button" aria-label="Наступне фото" title="Наступне фото" class="shrink-0 w-8 h-8 rounded-full bg-white border border-[#DED4C4] hover:border-clay text-ink text-lg leading-none flex items-center justify-center shadow-xs cursor-pointer transition-colors">›</button>
+      </div>
 
       <div class="p-6 overflow-y-auto space-y-4">
         <div>
@@ -1396,13 +1400,14 @@
 
     function renderModalGallery() {
       const product = state.activeModalProduct;
+      const wrap = document.getElementById('modalGalleryWrap');
       const gallery = document.getElementById('modalGallery');
       if (!product || product.images.length <= 1) {
-        gallery.classList.add('hidden');
+        wrap.classList.add('hidden');
         gallery.innerHTML = '';
         return;
       }
-      gallery.classList.remove('hidden');
+      wrap.classList.remove('hidden');
       gallery.innerHTML = product.images.map((im, idx) => {
         const active = idx === state.modalImageIdx;
         return `
@@ -1633,12 +1638,35 @@
       }
     });
 
-    document.getElementById('modalGallery').addEventListener('click', e => {
+    function stepModalGallery(delta) {
+      const product = state.activeModalProduct;
+      if (!product || product.images.length <= 1) return;
+      state.modalImageIdx = (state.modalImageIdx + delta + product.images.length) % product.images.length;
+      updateModalImage();
+      renderModalGallery();
+      const activeBtn = document.querySelector(`#modalGallery [data-modal-img="${state.modalImageIdx}"]`);
+      if (activeBtn) activeBtn.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+    }
+
+    document.getElementById('modalGalleryPrevBtn').addEventListener('click', () => stepModalGallery(-1));
+    document.getElementById('modalGalleryNextBtn').addEventListener('click', () => stepModalGallery(1));
+
+    const modalGalleryEl = document.getElementById('modalGallery');
+    modalGalleryEl.addEventListener('wheel', e => {
+      if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+        e.preventDefault();
+        modalGalleryEl.scrollLeft += e.deltaY;
+      }
+    }, { passive: false });
+
+    modalGalleryEl.addEventListener('click', e => {
       const btn = e.target.closest('[data-modal-img]');
       if (!btn) return;
       state.modalImageIdx = Number(btn.dataset.modalImg);
       updateModalImage();
       renderModalGallery();
+      const activeBtn = document.querySelector(`#modalGallery [data-modal-img="${state.modalImageIdx}"]`);
+      if (activeBtn) activeBtn.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
     });
 
     const ZODIAC_SIGN_PRODUCTS = {
