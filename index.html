@@ -168,7 +168,11 @@
     <div class="max-w-6xl mx-auto px-4 sm:px-6">
       <div class="text-center mb-8">
         <h2 class="font-serif text-3xl font-bold text-ink">Відгуки, фото та відео замовників</h2>
-        <p class="text-sm text-muted mt-2">Живі фото й відео готових виробів від клієнтів — або відкрийте будь-який виріб, щоб залишити свій відгук.</p>
+        <p class="text-sm text-muted mt-2">Живі фото й відео готових виробів від клієнтів. Хочете поділитися своїм відгуком, фото чи відео? Надішліть їх мені:</p>
+        <div class="flex flex-wrap items-center justify-center gap-2.5 mt-4">
+          <a href="https://t.me/+380957516451" target="_blank" rel="noopener" class="px-4 py-2 rounded-full bg-[#229ED9] hover:bg-[#1B89BD] text-white text-xs font-medium transition-colors shadow-xs">Надіслати відгук у Telegram</a>
+          <a href="viber://chat?number=%2B380957516451" class="px-4 py-2 rounded-full bg-[#7360F2] hover:bg-[#5E4BD8] text-white text-xs font-medium transition-colors shadow-xs">Надіслати відгук у Viber</a>
+        </div>
       </div>
       <div id="allReviewsGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"></div>
     </div>
@@ -278,12 +282,16 @@
           </div>
           <div id="addReviewForm" class="hidden p-3.5 rounded-2xl bg-sand/60 border border-[#DED4C4] space-y-2.5">
             <input id="reviewAuthorInput" type="text" placeholder="Ваше ім'я (за бажанням / за згодою)" class="w-full rounded-xl bg-white border border-[#DED4C4] px-3 py-1.5 text-xs text-ink focus:outline-none focus:border-clay" />
-            <textarea id="reviewTextInput" rows="2" placeholder="Ваш відгук про виріб..." class="w-full rounded-xl bg-white border border-[#DED4C4] px-3 py-1.5 text-xs text-ink focus:outline-none focus:border-clay"></textarea>
-            <div>
-              <label class="block text-[11px] text-muted mb-1">Фото або коротке відео (необов'язково)</label>
-              <input id="reviewMediaInput" type="file" accept="image/*,video/*" class="w-full text-xs text-muted file:mr-2 file:py-1 file:px-3 file:rounded-full file:border-0 file:text-xs file:font-medium file:bg-white file:text-ink hover:file:bg-cream cursor-pointer" />
+            <textarea id="reviewTextInput" rows="2" placeholder="Напишіть ваш відгук про виріб..." class="w-full rounded-xl bg-white border border-[#DED4C4] px-3 py-1.5 text-xs text-ink focus:outline-none focus:border-clay"></textarea>
+            <p class="text-[11px] text-muted leading-snug">Щоб поділитися фото чи відео готового виробу, прикріпіть їх у чаті Telegram або Viber після переходу.</p>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <button id="sendReviewTelegramBtn" type="button" class="py-2 px-3 rounded-full bg-[#229ED9] hover:bg-[#1B89BD] text-white text-xs font-medium transition-colors flex items-center justify-center gap-1.5 cursor-pointer">
+                <span>Надіслати в Telegram</span>
+              </button>
+              <button id="sendReviewViberBtn" type="button" class="py-2 px-3 rounded-full bg-[#7360F2] hover:bg-[#5E4BD8] text-white text-xs font-medium transition-colors flex items-center justify-center gap-1.5 cursor-pointer">
+                <span>Надіслати у Viber</span>
+              </button>
             </div>
-            <button id="submitReviewBtn" type="button" class="px-4 py-1.5 rounded-full bg-ink hover:bg-clay text-white text-xs font-medium transition-colors cursor-pointer">Зберегти відгук</button>
           </div>
           <div id="modalReviewsList" class="space-y-2.5"></div>
         </div>
@@ -2027,54 +2035,31 @@
       document.getElementById('addReviewForm').classList.toggle('hidden');
     });
 
-    document.getElementById('submitReviewBtn').addEventListener('click', () => {
+    function buildReviewMessage() {
       const p = state.activeModalProduct;
-      if (!p) return;
-      const author = document.getElementById('reviewAuthorInput').value.trim() || 'Гість';
+      const author = document.getElementById('reviewAuthorInput').value.trim();
       const text = document.getElementById('reviewTextInput').value.trim();
-      const fileInput = document.getElementById('reviewMediaInput');
-      const file = fileInput.files && fileInput.files[0];
+      const lines = ['💬 Відгук про виріб: ' + (p ? p.title : '')];
+      if (author) lines.push("Ім'я: " + author);
+      if (text) lines.push('Відгук: ' + text);
+      lines.push('(За бажанням прикріплюю фото або відео нижче)');
+      return lines.join('\n');
+    }
 
-      if (!text && !file) {
-        showToast('Напишіть відгук або додайте фото/відео');
-        return;
-      }
+    document.getElementById('sendReviewTelegramBtn').addEventListener('click', () => {
+      const msg = buildReviewMessage();
+      copyText(msg);
+      const tgUrl = `https://t.me/${MASTER_PHONE}?text=${encodeURIComponent(msg)}`;
+      window.open(tgUrl, '_blank', 'noopener');
+      showToast('Відкриваю Telegram — текст відгуку також скопійовано');
+    });
 
-      const saveEntry = (mediaObj) => {
-        const all = loadSavedReviews();
-        if (!all[p.id]) all[p.id] = [];
-        all[p.id].push({
-          author,
-          date: new Date().toLocaleDateString('uk-UA'),
-          text,
-          ...(mediaObj || {})
-        });
-        try {
-          localStorage.setItem(REVIEWS_STORAGE_KEY, JSON.stringify(all));
-        } catch (err) {
-          showToast('Файл занадто великий для збереження в браузері');
-          return;
-        }
-        document.getElementById('reviewAuthorInput').value = '';
-        document.getElementById('reviewTextInput').value = '';
-        fileInput.value = '';
-        renderModalReviews(p.id);
-        renderAllReviews();
-        renderCategories();
-        renderProducts();
-        showToast('Дякуємо! Відгук додано');
-      };
-
-      if (file) {
-        const reader = new FileReader();
-        reader.onload = () => {
-          const isVideo = file.type.startsWith('video/');
-          saveEntry(isVideo ? { video: reader.result } : { image: reader.result });
-        };
-        reader.readAsDataURL(file);
-      } else {
-        saveEntry();
-      }
+    document.getElementById('sendReviewViberBtn').addEventListener('click', () => {
+      const msg = buildReviewMessage();
+      copyText(msg);
+      const viberUrl = `viber://chat?number=${encodeURIComponent(MASTER_PHONE)}&draft=${encodeURIComponent(msg)}`;
+      window.location.href = viberUrl;
+      showToast('Відкриваю Viber — вставте текст і прикріпіть фото/відео');
     });
 
     const INDIVIDUAL_ZODIAC_IDS = new Set(['zodiac-pendant-cancer', 'zodiac-pendant-leo']);
